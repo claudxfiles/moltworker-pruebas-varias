@@ -30,6 +30,16 @@ export interface SyncResult {
  * @returns SyncResult with success status and optional error details
  */
 export async function syncToR2(sandbox: Sandbox, env: MoltbotEnv): Promise<SyncResult> {
+  // Log all processes to debug zombie processes
+  try {
+    const processes = await sandbox.listProcesses();
+    console.log(`[sync] Current process count: ${processes.length}`);
+    const running = processes.filter(p => p.status === 'running').map(p => p.command.slice(0, 50));
+    console.log(`[sync] Active processes: ${JSON.stringify(running.slice(0, 10))}${running.length > 10 ? '...' : ''}`);
+  } catch (pErr) {
+    console.log(`[sync] Failed to list processes at start: ${pErr}`);
+  }
+
   // Check if R2 is configured
   if (!env.R2_ACCESS_KEY_ID || !env.R2_SECRET_ACCESS_KEY || !env.CF_ACCOUNT_ID) {
     return { success: false, error: 'R2 storage is not configured' };
@@ -46,18 +56,34 @@ export async function syncToR2(sandbox: Sandbox, env: MoltbotEnv): Promise<SyncR
   // Use exit code (0 = exists) rather than stdout parsing to avoid log-flush races
   let configDir = '/root/.openclaw';
   try {
+    console.log('[sync] Verifying source files...');
     const checkNew = await sandbox.startProcess('test -f /root/.openclaw/openclaw.json');
     await waitForProcess(checkNew, 5000);
+
     if (checkNew.exitCode !== 0) {
+      console.log(`[sync] openclaw.json check failed (proc: ${checkNew.id}, status: ${checkNew.status}, exit: ${checkNew.exitCode})`);
       const checkLegacy = await sandbox.startProcess('test -f /root/.clawdbot/clawdbot.json');
       await waitForProcess(checkLegacy, 5000);
+
       if (checkLegacy.exitCode === 0) {
         configDir = '/root/.clawdbot';
       } else {
+        console.log(`[sync] clawdbot.json check also failed (proc: ${checkLegacy.id}, status: ${checkLegacy.status}, exit: ${checkLegacy.exitCode})`);
+
+        // Log all processes to debug the "too many processes" issue
+        try {
+          const processes = await sandbox.listProcesses();
+          console.log(`[sync] Process count: ${processes.length}`);
+          const running = processes.filter(p => p.status === 'running').map(p => p.command.slice(0, 50));
+          console.log(`[sync] Running processes: ${JSON.stringify(running.slice(0, 10))}${running.length > 10 ? '...' : ''}`);
+        } catch (pErr) {
+          console.log(`[sync] Failed to list processes during failure: ${pErr}`);
+        }
+
         return {
           success: false,
           error: 'Sync aborted: no config file found',
-          details: 'Neither openclaw.json nor clawdbot.json found in config directory.',
+          details: `Check results - openclaw: ${checkNew.status}/exit:${checkNew.exitCode}, legacy: ${checkLegacy.status}/exit:${checkLegacy.exitCode}. Neither openclaw.json nor clawdbot.json found in config directory.`,
         };
       }
     }

@@ -233,6 +233,11 @@ app.all('*', async (c) => {
 
   console.log('[PROXY] Handling request:', url.pathname);
 
+  // Ignore common static asset requests to avoid triggering gateway startup
+  if (url.pathname === '/favicon.ico' || url.pathname === '/robots.txt') {
+    return new Response(null, { status: 404 });
+  }
+
   // Check if gateway is already running
   const existingProcess = await findExistingMoltbotProcess(sandbox);
   const isGatewayReady = existingProcess !== null && existingProcess.status === 'running';

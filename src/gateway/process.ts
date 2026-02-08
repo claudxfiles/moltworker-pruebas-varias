@@ -37,6 +37,9 @@ export async function findExistingMoltbotProcess(sandbox: Sandbox): Promise<Proc
     }
   } catch (e) {
     console.log('Could not list processes:', e);
+    // If we can't list processes, we don't know if one is running.
+    // Returning null might trigger a new process start, which is dangerous if we have a loop.
+    // However, if the DO just started, we expect it to be empty.
   }
   return null;
 }
@@ -54,10 +57,6 @@ export async function findExistingMoltbotProcess(sandbox: Sandbox): Promise<Proc
  * @returns The running gateway process
  */
 export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): Promise<Process> {
-  // Mount R2 storage for persistent data (non-blocking if not configured)
-  // R2 is used as a backup - the startup script will restore from it on boot
-  await mountR2Storage(sandbox, env);
-
   // Check if gateway is already running or starting
   const existingProcess = await findExistingMoltbotProcess(sandbox);
   if (existingProcess) {
@@ -87,6 +86,10 @@ export async function ensureMoltbotGateway(sandbox: Sandbox, env: MoltbotEnv): P
       }
     }
   }
+
+  // Mount R2 storage for persistent data (non-blocking if not configured)
+  // R2 is used as a backup - the startup script will restore from it on boot
+  await mountR2Storage(sandbox, env);
 
   // Start a new OpenClaw gateway
   console.log('Starting new OpenClaw gateway...');

@@ -1,0 +1,8 @@
+# Enforce LF line endings for shell scripts
+*.sh text eol=lf
+Dockerfile text eol=lf
+wrangler.jsonc text eol=lf
+package.json text eol=lf
+index.html text eol=lf
+*.ts text eol=lf
+*.json text eol=lf

@@ -1,6 +1,7 @@
 import type { Sandbox } from '@cloudflare/sandbox';
 import type { MoltbotEnv } from '../types';
 import { R2_MOUNT_PATH, getR2BucketName } from '../config';
+import { waitForProcess } from './utils';
 
 /**
  * Check if R2 is already mounted by looking at the mount table
@@ -8,20 +9,18 @@ import { R2_MOUNT_PATH, getR2BucketName } from '../config';
 async function isR2Mounted(sandbox: Sandbox): Promise<boolean> {
   try {
     const proc = await sandbox.startProcess(`mount | grep "s3fs on ${R2_MOUNT_PATH}"`);
-    // Wait for the command to complete
-    let attempts = 0;
-    while (proc.status === 'running' && attempts < 10) {
-      // eslint-disable-next-line no-await-in-loop -- intentional sequential polling
-      await new Promise((r) => setTimeout(r, 200));
-      attempts++;
-    }
+    console.log(`[r2] Checking mount status (proc: ${proc.id})`);
+
+    // Wait for the command to complete using the shared utility
+    await waitForProcess(proc, 5000, 200);
+
     const logs = await proc.getLogs();
     // If stdout has content, the mount exists
     const mounted = !!(logs.stdout && logs.stdout.includes('s3fs'));
-    console.log('isR2Mounted check:', mounted, 'stdout:', logs.stdout?.slice(0, 100));
+    console.log(`[r2] Mount check result (proc: ${proc.id}): ${mounted}`);
     return mounted;
   } catch (err) {
-    console.log('isR2Mounted error:', err);
+    console.log('[r2] isR2Mounted error:', err);
     return false;
   }
 }

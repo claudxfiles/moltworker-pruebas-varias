@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Context, Hono } from 'hono';
 import type { AppEnv } from '../types';
 import { findExistingMoltbotProcess } from '../gateway';
 
@@ -88,7 +88,11 @@ debug.get('/processes', async (c) => {
       return timeB.localeCompare(timeA);
     });
 
-    return c.json({ count: processes.length, processes: processData });
+    return c.json({
+      count: processes.length,
+      running_count: processes.filter((p) => p.status === 'running' || p.status === 'starting').length,
+      processes: processData,
+    });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     return c.json({ error: errorMessage }, 500);
@@ -394,6 +398,34 @@ debug.get('/container-config', async (c) => {
       config,
       raw: config ? undefined : stdout,
       stderr,
+    });
+  } catch (error) {
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    return c.json({ error: errorMessage }, 500);
+  }
+});
+
+// GET /debug/cleanup - Kill all active processes in the sandbox
+debug.get('/cleanup', async (c: Context) => {
+  const sandbox = c.get('sandbox');
+  try {
+    const processes = await sandbox.listProcesses();
+    const activeProcesses = processes.filter((p) => p.status === 'running' || p.status === 'starting');
+
+    const results = await Promise.all(
+      activeProcesses.map(async (p: any) => {
+        try {
+          await p.kill();
+          return { id: p.id, command: p.command.slice(0, 50), status: 'killed' };
+        } catch (e) {
+          return { id: p.id, command: p.command.slice(0, 50), status: 'failed', error: String(e) };
+        }
+      }),
+    );
+
+    return c.json({
+      message: `Attempted to kill ${activeProcesses.length} active processes (out of ${processes.length} total)`,
+      results,
     });
   } catch (error) {
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';

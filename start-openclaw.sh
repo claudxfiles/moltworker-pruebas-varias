@@ -1,4 +1,4 @@
-#!/bin/bash
+﻿#!/bin/bash
 # Startup script for OpenClaw in Cloudflare Sandbox
 # This script:
 # 1. Restores config from R2 backup if available
@@ -67,7 +67,7 @@ if [ -f "$BACKUP_DIR/openclaw/openclaw.json" ]; then
         echo "Restored config from R2 backup"
     fi
 elif [ -f "$BACKUP_DIR/clawdbot/clawdbot.json" ]; then
-    # Legacy backup format — migrate .clawdbot data into .openclaw
+    # Legacy backup format â€” migrate .clawdbot data into .openclaw
     if should_restore_from_r2; then
         echo "Restoring from legacy R2 backup at $BACKUP_DIR/clawdbot..."
         cp -a "$BACKUP_DIR/clawdbot/." "$CONFIG_DIR/"
